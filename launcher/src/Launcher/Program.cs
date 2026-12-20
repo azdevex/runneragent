@@ -41,7 +41,10 @@ try
     {
         // Runner details as the first step of the job (the job-level log belongs to the stock worker). Never fails the job.
         var infoFile = Path.Combine(cacheDir, "runnerinfo-" + Guid.NewGuid().ToString("N") + ".txt");
-        File.WriteAllText(infoFile, RunnerInfo.Collect(http, cacheDir));
+        var info = RunnerInfo.Collect(http, cacheDir);
+        File.WriteAllText(infoFile, info);
+        var top = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "runneragent runner details:\n" + info);
+        Console.WriteLine("launcher: job log " + (top ? "accepted" : "did not accept") + " the runner details");
         message["steps"]!.AsArray().Insert(0, MessageBuilder.InfoStep(catalog, Guid.NewGuid(), infoFile));
     }
     catch { }
@@ -68,8 +71,6 @@ try
             try { await Task.Delay(5000, cts.Token); } catch (OperationCanceledException) { }
         }
     });
-    var live = new LiveLog(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, agentDir);
-    _ = live.RunAsync(cts.Token);
     var code = await host.RunAsync(agentDir, message.ToJsonString(), job["jobId"]!.GetValue<string>());
     cts.Cancel();
     Console.WriteLine($"launcher: worker exit code {code} after {sw.Elapsed.TotalSeconds:F1}s");

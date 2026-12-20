@@ -94,4 +94,19 @@ public class SecondSliceTests
         Assert.True(sw.ElapsedMilliseconds < 3000);
         Assert.True(r == "unknown" || r.All(c => char.IsLetterOrDigit(c) || c == '-'));
     }
+
+    [Fact]
+    public void RegionLookupAgainstSilentServerTimesOutAndIsUnknown()
+    {
+        var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); l.Start(); // accepts connections, never answers
+        try
+        {
+            Environment.SetEnvironmentVariable("RUNNERAGENT_METADATA_URL", "http://127.0.0.1:" + ((System.Net.IPEndPoint)l.LocalEndpoint).Port + "/");
+            using var http = new HttpClient();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal("unknown", RunnerInfo.Region(http, 1500));
+            Assert.InRange(sw.ElapsedMilliseconds, 1000, 2500);
+        }
+        finally { Environment.SetEnvironmentVariable("RUNNERAGENT_METADATA_URL", null); l.Stop(); }
+    }
 }

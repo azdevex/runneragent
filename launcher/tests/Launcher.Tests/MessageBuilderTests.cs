@@ -14,9 +14,9 @@ public class MessageBuilderTests
     static TaskCatalog Catalog() => TaskCatalog.FromJson(Tasks);
 
     static JsonNode Job(string steps) => JsonNode.Parse("""
-    {"planUrl":"https://dev.azure.com/ref12/","projectId":"p1","hubName":"build","planId":"pl1","jobId":"j1","timelineId":"t1",
+    {"planUrl":"https://dev.azure.com/org/","projectId":"p1","hubName":"build","planId":"pl1","jobId":"j1","timelineId":"t1",
      "taskInstanceId":"ti1","token":"SECRET-TOKEN","jobName":"Build","displayName":"My build job",
-     "vars":{"Build.BuildId":"42","Build.Repository.ID":"r1","Build.Repository.Name":"Proto","Build.SourceBranch":"refs/heads/x"},
+     "vars":{"Build.BuildId":"42","Build.Repository.ID":"r1","Build.Repository.Name":"Sample","Build.SourceBranch":"refs/heads/x"},
      "steps":
     """ + steps + "}")!;
 
@@ -50,7 +50,7 @@ public class MessageBuilderTests
     public void RepositoryResourceAndVariablesComeFromDeliveredVars()
     {
         var m = MessageBuilder.Build(Job("[]"), Catalog(), "c");
-        Assert.Equal("Proto", (string?)m["resources"]!["repositories"]![0]!["properties"]!["name"]);
+        Assert.Equal("Sample", (string?)m["resources"]!["repositories"]![0]!["properties"]!["name"]);
         Assert.Equal("refs/heads/x", (string?)m["resources"]!["repositories"]![0]!["properties"]!["ref"]);
         Assert.Equal("42", (string?)m["variables"]!["build.buildid"]!["value"]);
     }

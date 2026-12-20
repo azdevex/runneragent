@@ -21,7 +21,7 @@ public static class MessageBuilder
             ["system.culture"] = Var("en-US"),
             ["system.collectionuri"] = Var(col),
             ["system.collectionid"] = Var(collectionId),
-            ["system.teamproject"] = Var(V("System.TeamProject", "Proto")),
+            ["system.teamproject"] = Var(V("System.TeamProject", "Sample")),
             ["system.teamprojectid"] = Var(project),
             ["system.hosttype"] = Var(S("hubName")),
             ["system.planid"] = Var(S("planId")),

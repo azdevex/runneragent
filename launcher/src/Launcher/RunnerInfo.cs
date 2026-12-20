@@ -11,7 +11,7 @@ public static class RunnerInfo
         try
         {
             using var cts = new CancellationTokenSource(timeoutMs);
-            using var req = new HttpRequestMessage(HttpMethod.Get, "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text");
+            using var req = new HttpRequestMessage(HttpMethod.Get, Environment.GetEnvironmentVariable("RUNNERAGENT_METADATA_URL") ?? "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text");
             req.Headers.Add("Metadata", "true");
             using var res = http.SendAsync(req, cts.Token).GetAwaiter().GetResult();
             var text = res.IsSuccessStatusCode ? res.Content.ReadAsStringAsync(cts.Token).GetAwaiter().GetResult().Trim() : "";
