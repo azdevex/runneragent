@@ -17,8 +17,11 @@ public static class RunnerInfo
             var text = res.IsSuccessStatusCode ? res.Content.ReadAsStringAsync(cts.Token).GetAwaiter().GetResult().Trim() : "";
             return text.Length is > 0 and < 40 && text.All(c => char.IsLetterOrDigit(c) || c == '-') ? text : "unknown";
         }
-        catch { return "unknown"; }
+        catch (Exception e) { LastError = e.GetType().Name; return "unknown"; }
     }
+
+    /// <summary>Why the last region lookup gave unknown (type name only), for the launcher's status line.</summary>
+    public static string LastError = "";
 
     public static string Build(Func<string, string?> env, string region, int cpus, long memoryBytes, long freeDiskBytes, string os)
     {
@@ -47,6 +50,9 @@ public static class RunnerInfo
         try { mem = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes; } catch { }
         try { disk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(workDir))!).AvailableFreeSpace; } catch { }
         string os; try { os = RuntimeInformation.OSDescription; } catch { os = "unknown"; }
-        return Build(Environment.GetEnvironmentVariable, Region(http), Environment.ProcessorCount, mem, disk, os);
+        var rsw = System.Diagnostics.Stopwatch.StartNew();
+        var region = Region(http);
+        Console.WriteLine($"launcher: region lookup took {rsw.ElapsedMilliseconds} ms ({region}{(LastError.Length > 0 ? ", " + LastError : "")})");
+        return Build(Environment.GetEnvironmentVariable, region, Environment.ProcessorCount, mem, disk, os);
     }
 }
