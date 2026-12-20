@@ -37,10 +37,13 @@ try
     catch (NotSupportedException e) { return await Fail("unsupported: " + e.Message); }
     var agentDir = await AgentCache.EnsureAsync(http, cacheDir, version);
     AgentCache.WriteSettings(agentDir, col.TrimEnd('/'), Environment.GetEnvironmentVariable("RUNNER_NAME"));
+    var info = "";
     try
     {
         // Runner details in the job's top-level log only. Never fails the job.
-        var info = RunnerInfo.Collect(http, cacheDir);
+        var msw = System.Diagnostics.Stopwatch.StartNew();
+        info = RunnerInfo.Collect(http, cacheDir);
+        Console.WriteLine($"launcher: runner details collected in {msw.ElapsedMilliseconds} ms");
         var top = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "runneragent runner details:\n" + info);
         Console.WriteLine("launcher: job log " + (top ? "accepted" : "did not accept") + " the runner details");
     }
@@ -70,6 +73,13 @@ try
     });
     var code = await host.RunAsync(agentDir, message.ToJsonString(), job["jobId"]!.GetValue<string>());
     cts.Cancel();
+    try
+    {
+        // The job node's own log belongs to the stock worker and is complete now: append the runner details to it too.
+        var again = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "\nrunneragent runner details:\n" + info, 5000, true);
+        Console.WriteLine("launcher: job node log " + (again ? "accepted" : "did not accept") + " the runner details");
+    }
+    catch { }
     Console.WriteLine($"launcher: worker exit code {code} after {sw.Elapsed.TotalSeconds:F1}s");
     await coordinator.PostAsync("done", new JsonObject { ["exitCode"] = code });
     return code is >= 100 and <= 104 ? 0 : 1;

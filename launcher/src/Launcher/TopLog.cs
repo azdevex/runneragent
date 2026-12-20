@@ -7,7 +7,7 @@ namespace RunnerAgent;
 /// <summary>Appends text to the job's own top-level log (the log of the job's parent record). Best effort, bounded, never throws.</summary>
 public static class TopLog
 {
-    public static async Task<bool> AppendAsync(HttpClient http, string collectionUri, string projectId, string hubName, string planId, string timelineId, string jobId, string token, string text, int timeoutMs = 5000)
+    public static async Task<bool> AppendAsync(HttpClient http, string collectionUri, string projectId, string hubName, string planId, string timelineId, string jobId, string token, string text, int timeoutMs = 5000, bool jobRecord = false)
     {
         try
         {
@@ -20,7 +20,7 @@ public static class TopLog
             var records = JsonNode.Parse(await res.Content.ReadAsStringAsync(cts.Token))?["records"]?.AsArray();
             var job = records?.FirstOrDefault(r => r?["id"]?.ToString() == jobId);
             var parent = records?.FirstOrDefault(r => r?["id"]?.ToString() == job?["parentId"]?.ToString());
-            var logId = parent?["log"]?["id"]?.GetValue<int>();
+            var logId = (jobRecord ? job : parent)?["log"]?["id"]?.GetValue<int>();
             if (logId is null) return false;
             using var post = new HttpRequestMessage(HttpMethod.Post, root + "/logs/" + logId + "?api-version=7.1") { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)) };
             post.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
