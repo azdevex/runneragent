@@ -42,5 +42,4 @@ jobs:
           code=$(curl -sS -o "$RUNNER_TEMP/job.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $oidc" "$COORDINATOR/runner/$JOB_ID/claim")
           if [ "$code" != 200 ]; then echo "claim refused: HTTP $code"; exit 1; fi
           echo "::add-mask::$(jq -r .job.token "$RUNNER_TEMP/job.json")"
-          exe="$RUNNER_TEMP/launcher/Launcher"; [ -f "$exe.exe" ] && exe="$exe.exe"
-          "$exe" "$RUNNER_TEMP/job.json"
+          dotnet "$RUNNER_TEMP/launcher/Launcher.dll" "$RUNNER_TEMP/job.json"
