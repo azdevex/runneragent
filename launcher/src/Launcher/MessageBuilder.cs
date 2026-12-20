@@ -30,6 +30,10 @@ public static class MessageBuilder
             ["system.taskinstanceid"] = Var(S("taskInstanceId")),
             ["system.accesstoken"] = Var(token, true),
             ["system.debug"] = Var("false"),
+            // "Hosted" is what the artifact tasks and the git provider require; the worker then takes task downloads from these two URLs.
+            ["system.servertype"] = Var("Hosted"),
+            ["system.taskdefinitionsuri"] = Var(col),
+            ["system.teamfoundationcollectionuri"] = Var(col),
         };
         foreach (var (k, v) in vars)
         {
@@ -138,8 +142,6 @@ public static class MessageBuilder
         foreach (var (k, v) in s["inputs"]?.AsObject() ?? new JsonObject()) inputs[k] = v?.ToString() ?? "";
         var env = new JsonObject();
         foreach (var (k, v) in s["env"]?.AsObject() ?? new JsonObject()) env[k] = v?.ToString() ?? "";
-        // The artifact tasks refuse a server that is not "Hosted"; setting it as a job variable breaks the agent's own task download, so it goes only into step environments.
-        if (!env.ContainsKey("SYSTEM_SERVERTYPE")) env["SYSTEM_SERVERTYPE"] = "Hosted";
         var step = new JsonObject
         {
             ["type"] = "task",
