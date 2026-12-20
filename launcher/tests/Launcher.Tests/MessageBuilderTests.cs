@@ -102,6 +102,8 @@ public class MessageBuilderTests
         var dir = AgentCache.AgentDir(Path.Combine("cache", "root"), "5.282.0");
         Assert.Equal(Path.Combine("cache", "root", "agent-5.282.0"), dir);
         Assert.StartsWith(Path.Combine(dir, "bin") + Path.DirectorySeparatorChar, AgentCache.WorkerPath(dir));
-        Assert.Contains("5.282.0/pipelines-agent-linux-x64-5.282.0.tar.gz", AgentCache.DownloadUrl("5.282.0"));
+        Assert.Contains("5.282.0/pipelines-agent-linux-x64-5.282.0.tar.gz", AgentCache.DownloadUrl("5.282.0", "linux"));
+        Assert.Contains("5.282.0/pipelines-agent-win-x64-5.282.0.zip", AgentCache.DownloadUrl("5.282.0", "win"));
+        Assert.EndsWith(OperatingSystem.IsWindows() ? ".zip" : OperatingSystem.IsMacOS() ? ".tar.gz" : ".tar.gz", AgentCache.DownloadUrl("5.282.0"));
     }
 }
