@@ -86,7 +86,7 @@ public static class MessageBuilder
             {
                 ["endpoints"] = new JsonArray(new JsonObject
                 {
-                    ["id"] = endpointId, ["data"] = new JsonObject(), ["name"] = "SystemVssConnection", ["url"] = col,
+                    ["id"] = endpointId, ["type"] = "Generic", ["data"] = new JsonObject(), ["name"] = "SystemVssConnection", ["url"] = col,
                     ["authorization"] = new JsonObject { ["parameters"] = new JsonObject { ["AccessToken"] = token }, ["scheme"] = "OAuth" },
                 }),
                 ["repositories"] = new JsonArray(repo),
