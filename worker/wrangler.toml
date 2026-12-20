@@ -1,0 +1,19 @@
+name = "runneragent"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+GITHUB_REPO = "azdevex/runneragent"
+GITHUB_WORKFLOW = "run-job.yml"
+OIDC_AUDIENCE = "runneragent"
+NO_RUNNER_SECONDS = "240"
+HEARTBEAT_TIMEOUT_SECONDS = "90"
+
+[[durable_objects.bindings]]
+name = "JOBS"
+class_name = "JobDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["JobDO"]

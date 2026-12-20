@@ -1,0 +1,44 @@
+name: runneragent
+run-name: runneragent ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: opaque job id
+        required: true
+      runner:
+        description: runner label (ubuntu); "ignore" makes the workflow skip the job (coordinator timeout test)
+        required: false
+        default: ubuntu
+permissions:
+  id-token: write
+  contents: read
+env:
+  COORDINATOR: https://runneragent.ref12cf.workers.dev
+  AGENT_VERSION: "5.282.0"
+jobs:
+  run:
+    if: ${{ inputs.runner != 'ignore' }}
+    runs-on: ${{ inputs.runner == 'ubuntu' && 'ubuntu-latest' || inputs.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/agentcache
+          key: stock-agent-${{ env.AGENT_VERSION }}-${{ runner.os }}
+      - name: Build launcher
+        run: dotnet publish launcher/src/Launcher -c Release -o "$RUNNER_TEMP/launcher" --nologo -v q
+      - name: Run job
+        env:
+          JOB_ID: ${{ inputs.id }}
+          CACHE_DIR: ${{ runner.temp }}/agentcache
+        run: |
+          set +x
+          umask 077
+          oidc=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=runneragent" | jq -r .value)
+          echo "::add-mask::$oidc"
+          code=$(curl -sS -o "$RUNNER_TEMP/job.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $oidc" "$COORDINATOR/runner/$JOB_ID/claim")
+          if [ "$code" != 200 ]; then echo "claim refused: HTTP $code"; exit 1; fi
+          echo "::add-mask::$(jq -r .job.token "$RUNNER_TEMP/job.json")"
+          "$RUNNER_TEMP/launcher/Launcher" "$RUNNER_TEMP/job.json"
