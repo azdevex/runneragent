@@ -34,6 +34,7 @@ const gh = (env: Env) => ({ Authorization: "Bearer " + env.GITHUB_DISPATCH_TOKEN
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    url.pathname = url.pathname.replace(/\/{2,}/g, "/");
     const parts = url.pathname.split("/").filter(Boolean);
     if (req.method === "GET" && parts.length === 0) return json({ service: "runneragent" });
     // Azure DevOps -> coordinator: create a job

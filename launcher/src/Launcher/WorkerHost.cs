@@ -39,8 +39,9 @@ public class WorkerHost
         psi.ArgumentList.Add(_toWorker.GetClientHandleAsString());
         psi.ArgumentList.Add(fromWorker.GetClientHandleAsString());
         using var p = Process.Start(psi)!;
-        p.OutputDataReceived += (_, _) => { };
-        p.ErrorDataReceived += (_, _) => { };
+        var diag = new List<string>();
+        p.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (diag) diag.Add(e.Data); };
+        p.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (diag) diag.Add(e.Data); };
         p.BeginOutputReadLine(); p.BeginErrorReadLine();
         _toWorker.DisposeLocalCopyOfClientHandle();
         fromWorker.DisposeLocalCopyOfClientHandle();
@@ -49,6 +50,15 @@ public class WorkerHost
         await _toWorker.FlushAsync(ct);
         var drain = Task.Run(async () => { var buf = new byte[4096]; try { while (await fromWorker.ReadAsync(buf) > 0) { } } catch { } });
         await p.WaitForExitAsync(ct);
+        if (p.ExitCode is < 100 or > 104)
+        {
+            // Unusual exit: show the worker's own console lines and error lines of its diag log (not step output).
+            lock (diag) foreach (var l in diag.TakeLast(15)) Console.WriteLine("worker: " + l);
+            var dd = Path.Combine(agentDir, "_diag");
+            if (Directory.Exists(dd))
+                foreach (var f in Directory.GetFiles(dd, "Worker_*.log").OrderBy(x => x).TakeLast(1))
+                    foreach (var l in File.ReadLines(f).Where(x => x.Contains("ERR") || x.Contains("xception")).Take(15)) Console.WriteLine("diag: " + l[..Math.Min(l.Length, 300)]);
+        }
         return p.ExitCode;
     }
 
