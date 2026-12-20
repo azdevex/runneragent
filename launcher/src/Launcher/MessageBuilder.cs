@@ -19,16 +19,16 @@ public static class MessageBuilder
         var variables = new JsonObject
         {
             ["system.culture"] = Var("en-US"),
-            ["system.collectionUri"] = Var(col),
-            ["system.collectionId"] = Var(collectionId),
-            ["system.teamProject"] = Var(V("System.TeamProject", "Proto")),
-            ["system.teamProjectId"] = Var(project),
+            ["system.collectionuri"] = Var(col),
+            ["system.collectionid"] = Var(collectionId),
+            ["system.teamproject"] = Var(V("System.TeamProject", "Proto")),
+            ["system.teamprojectid"] = Var(project),
             ["system.hosttype"] = Var(S("hubName")),
-            ["system.planId"] = Var(S("planId")),
-            ["system.jobId"] = Var(S("jobId")),
-            ["system.timelineId"] = Var(S("timelineId")),
-            ["system.taskInstanceId"] = Var(S("taskInstanceId")),
-            ["system.accessToken"] = Var(token, true),
+            ["system.planid"] = Var(S("planId")),
+            ["system.jobid"] = Var(S("jobId")),
+            ["system.timelineid"] = Var(S("timelineId")),
+            ["system.taskinstanceid"] = Var(S("taskInstanceId")),
+            ["system.accesstoken"] = Var(token, true),
             ["system.debug"] = Var("false"),
         };
         foreach (var (k, v) in vars)

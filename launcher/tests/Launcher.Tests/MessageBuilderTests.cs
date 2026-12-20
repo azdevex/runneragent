@@ -35,14 +35,14 @@ public class MessageBuilderTests
         Assert.Equal("j1", (string?)m["jobId"]);
         Assert.Equal("Build", (string?)m["jobName"]);
         Assert.Equal("My build job", (string?)m["jobDisplayName"]);
-        Assert.Equal("col1", (string?)m["variables"]!["system.collectionId"]!["value"]);
+        Assert.Equal("col1", (string?)m["variables"]!["system.collectionid"]!["value"]);
     }
 
     [Fact]
     public void TokenIsASecretVariableAndEndpointCredential()
     {
         var m = MessageBuilder.Build(Job("[]"), Catalog(), "c");
-        Assert.True((bool)m["variables"]!["system.accessToken"]!["isSecret"]!);
+        Assert.True((bool)m["variables"]!["system.accesstoken"]!["isSecret"]!);
         Assert.Equal("SECRET-TOKEN", (string?)m["resources"]!["endpoints"]![0]!["authorization"]!["parameters"]!["AccessToken"]);
     }
 
