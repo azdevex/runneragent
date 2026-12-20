@@ -6,7 +6,7 @@ namespace RunnerAgent;
 /// <summary>Where the job runs: lines for the first step of the job. Every missing value is written as "unknown"; nothing here may fail or delay the job.</summary>
 public static class RunnerInfo
 {
-    public static string Region(HttpClient http, int timeoutMs = 1500)
+    public static string Region(HttpClient http, int timeoutMs = 4000)
     {
         try
         {

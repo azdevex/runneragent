@@ -37,7 +37,7 @@ Launcher (C#, .NET 10) -> stock Agent.Worker (5.282.0, unmodified, spawnclient o
   `runner: ignore` makes the job skip (used to test the no-runner timeout).
 
 ## Runner details and logs
-- The launcher appends the runner details (workflow run link, runner name, OS and image, CPUs, memory, free disk, Azure region) to the job's own top-level log, best effort; there is no separate step. The region comes from the instance metadata address with a 1.5 s timeout; any failure prints "unknown" and never fails the job. The job record's worker name is the runner name.
+- The launcher appends the runner details (workflow run link, runner name, OS and image, CPUs, memory, free disk, Azure region) to the job's own top-level log, best effort; there is no separate step. The region comes from the instance metadata address with a 4 s timeout; any failure prints "unknown" and never fails the job. The job record's worker name is the runner name.
 - Step logs are written by the stock worker exactly as on a Microsoft-hosted agent: uploaded when the step ends (or when an 8 MiB page fills).
   The launcher adds nothing to this. Launcher output on GitHub is limited to status lines.
 - Step conditions are evaluated by the stock worker. `$[ ]` is a compile-time/server feature and is not evaluated in scripts.
@@ -54,3 +54,5 @@ The template takes `condition` (string), `continueOnError` (boolean) and `strate
 
 ## Scale
 12 and 30 independent jobs (half Ubuntu, half Windows) all ran green. Azure DevOps starts server jobs over about a minute for 30; GitHub started every run without queueing. No throttling or refusal was seen.
+
+The runner details are appended to the log of the job node itself (after the worker finishes, ending with a closing line so the last value is not lost) as well as to the parent record's log.
