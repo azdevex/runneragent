@@ -139,8 +139,7 @@ public static class MessageBuilder
 
     static JsonObject BuildCheckout(JsonNode s, JsonNode src, string repo, Func<Guid> newId, int n)
     {
-        if (repo != "self") throw new NotSupportedException("checkout of '" + repo + "' needs a repository resource, which is not supported in this slice (only 'self')");
-        var inputs = new JsonObject { ["repository"] = "self" };
+        var inputs = new JsonObject { ["repository"] = repo };
         foreach (var k in new[] { "clean", "fetchDepth", "fetchTags", "lfs", "submodules", "persistCredentials", "path", "fetchFilter" })
             if (src[k] is not null) inputs[k] = src[k]!.ToString().ToLowerInvariant() is var l && (l == "true" || l == "false") ? l : src[k]!.ToString();
         return new JsonObject
