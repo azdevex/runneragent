@@ -39,10 +39,10 @@ public static class AgentCache
     public static string WorkerPath(string agentDir) => Path.Combine(agentDir, "bin", OperatingSystem.IsWindows() ? "Agent.Worker.exe" : "Agent.Worker");
 
     /// <summary>The settings file the listener's configuration would have written.</summary>
-    public static void WriteSettings(string agentDir, string serverUrl) =>
+    public static void WriteSettings(string agentDir, string serverUrl, string? agentName = null) =>
         File.WriteAllText(Path.Combine(agentDir, ".agent"), JsonSerializer.Serialize(new Dictionary<string, object>
         {
-            ["agentId"] = 1, ["agentName"] = "runneragent", ["poolId"] = 1, ["poolName"] = "Default", ["serverUrl"] = serverUrl,
+            ["agentId"] = 1, ["agentName"] = string.IsNullOrWhiteSpace(agentName) ? "runneragent" : agentName, ["poolId"] = 1, ["poolName"] = "Default", ["serverUrl"] = serverUrl,
             ["workFolder"] = "_work", ["acceptTeeEula"] = false, ["disableLogUploads"] = false, ["alwaysExtractTask"] = false,
         }));
 }

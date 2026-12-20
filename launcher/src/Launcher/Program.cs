@@ -36,7 +36,15 @@ try
     try { message = MessageBuilder.Build(job, catalog, collectionId); }
     catch (NotSupportedException e) { return await Fail("unsupported: " + e.Message); }
     var agentDir = await AgentCache.EnsureAsync(http, cacheDir, version);
-    AgentCache.WriteSettings(agentDir, col.TrimEnd('/'));
+    AgentCache.WriteSettings(agentDir, col.TrimEnd('/'), Environment.GetEnvironmentVariable("RUNNER_NAME"));
+    try
+    {
+        // Runner details as the first step of the job (the job-level log belongs to the stock worker). Never fails the job.
+        var infoFile = Path.Combine(cacheDir, "runnerinfo-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(infoFile, RunnerInfo.Collect(http, cacheDir));
+        message["steps"]!.AsArray().Insert(0, MessageBuilder.InfoStep(catalog, Guid.NewGuid(), infoFile));
+    }
+    catch { }
     Console.WriteLine($"launcher: ready after {sw.Elapsed.TotalSeconds:F1}s, starting stock Agent.Worker {version}");
 
     var host = new WorkerHost();

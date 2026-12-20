@@ -77,8 +77,8 @@ public class MessageBuilderTests
     [Fact]
     public void UnsupportedStepKindIsRejectedWithoutQuotingContent()
     {
-        var e = Assert.Throws<NotSupportedException>(() => MessageBuilder.Build(Job("""[{"checkout":"self","secretish":"x"}]"""), Catalog(), "c"));
-        Assert.Contains("checkout", e.Message);
+        var e = Assert.Throws<NotSupportedException>(() => MessageBuilder.Build(Job("""[{"download":"current","secretish":"x"}]"""), Catalog(), "c"));
+        Assert.Contains("download", e.Message);
         Assert.DoesNotContain("secretish", e.Message);
     }
 
