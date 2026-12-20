@@ -1,0 +1,27 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Worker tests
+        shell: bash
+        working-directory: worker
+        run: npm ci && npm test
+      - name: Launcher tests
+        shell: bash
+        working-directory: launcher/tests/Launcher.Tests
+        run: dotnet test --nologo
