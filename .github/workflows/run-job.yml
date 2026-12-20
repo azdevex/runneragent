@@ -22,18 +22,27 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu' && 'ubuntu-latest' || inputs.runner == 'windows' && 'windows-latest' || inputs.runner }}
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - name: Restore launcher and agent (keyed by commit)
+        id: cache
+        uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/agentcache
-          key: stock-agent-${{ env.AGENT_VERSION }}-${{ runner.os }}
-      - name: Build launcher
+          path: ${{ runner.temp }}/ra-cache
+          key: ra-${{ github.sha }}-${{ env.AGENT_VERSION }}-${{ runner.os }}
+          restore-keys: |
+            ra-agent-${{ env.AGENT_VERSION }}-${{ runner.os }}-
+      - name: Checkout (cache miss only)
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+      - name: Build launcher (cache miss only)
+        if: steps.cache.outputs.cache-hit != 'true'
         shell: bash
-        run: dotnet publish launcher/src/Launcher -c Release -o "$RUNNER_TEMP/launcher" --nologo -v q
+        run: |
+          mkdir -p "$RUNNER_TEMP/ra-cache"
+          dotnet publish launcher/src/Launcher -c Release -o "$RUNNER_TEMP/ra-cache/launcher" --nologo -v q
       - name: Run job
         env:
           JOB_ID: ${{ inputs.id }}
-          CACHE_DIR: ${{ runner.temp }}/agentcache
+          CACHE_DIR: ${{ runner.temp }}/ra-cache/agent
         shell: bash
         run: |
           set +x
@@ -43,4 +52,4 @@ jobs:
           code=$(curl -sS -o "$RUNNER_TEMP/job.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $oidc" "$COORDINATOR/runner/$JOB_ID/claim")
           if [ "$code" != 200 ]; then echo "claim refused: HTTP $code"; exit 1; fi
           echo "::add-mask::$(jq -r .job.token "$RUNNER_TEMP/job.json")"
-          dotnet "$RUNNER_TEMP/launcher/Launcher.dll" "$RUNNER_TEMP/job.json"
+          dotnet "$RUNNER_TEMP/ra-cache/launcher/Launcher.dll" "$RUNNER_TEMP/job.json"
