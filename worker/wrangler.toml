@@ -9,11 +9,25 @@ GITHUB_WORKFLOW = "run-job.yml"
 OIDC_AUDIENCE = "runneragent"
 NO_RUNNER_SECONDS = "240"
 HEARTBEAT_TIMEOUT_SECONDS = "90"
+AGENT_ORG = "https://dev.azure.com/ref12"
+AGENT_POOL_ID = "22"
 
 [[durable_objects.bindings]]
 name = "JOBS"
 class_name = "JobDO"
 
+[[durable_objects.bindings]]
+name = "AGENTS"
+class_name = "AgentDO"
+
+[[durable_objects.bindings]]
+name = "ANCHORS"
+class_name = "AnchorDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["JobDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AgentDO", "AnchorDO"]

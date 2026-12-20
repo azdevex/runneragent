@@ -24,6 +24,15 @@ try
 {
     var col = job["planUrl"]!.GetValue<string>().TrimEnd('/') + "/";
     var token = job["token"]!.GetValue<string>();
+    JsonObject? stored = job["message"] as JsonObject; // a message stored by the coordinator (anchor path)
+    JsonObject message;
+    if (stored != null)
+    {
+        message = (JsonObject)new KeepIdentity().Apply(stored, job); // identity decided later: swap this class
+        Console.WriteLine("launcher: running a stored message");
+    }
+    else
+    {
     var catalog = await TaskCatalog.FetchAsync(http, col, token);
     string collectionId;
     using (var req = new HttpRequestMessage(HttpMethod.Get, col + "_apis/connectionData"))
@@ -32,7 +41,6 @@ try
         using var res = await http.SendAsync(req);
         collectionId = JsonNode.Parse(await res.Content.ReadAsStringAsync())?["instanceId"]?.GetValue<string>() ?? Guid.Empty.ToString();
     }
-    JsonObject message;
     JsonNode? runRepositories = null;
     if (MessageBuilder.CheckoutAliases(job).Any(a => a != "self"))
     {
@@ -48,6 +56,7 @@ try
     }
     try { message = MessageBuilder.Build(job, catalog, collectionId, null, runRepositories); }
     catch (NotSupportedException e) { return await Fail("unsupported: " + e.Message); }
+    }
     var agentDir = await AgentCache.EnsureAsync(http, cacheDir, version);
     AgentCache.WriteSettings(agentDir, col.TrimEnd('/'), Environment.GetEnvironmentVariable("RUNNER_NAME"));
     var info = "";

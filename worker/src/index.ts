@@ -2,9 +2,12 @@ import { DurableObject } from "cloudflare:workers";
 import { verifyOidc } from "./oidc.ts";
 import { decideClaim, decideRunner, expectedRunName, timeoutReason } from "./handout.ts";
 import { failJob, jobRecord, type Creds } from "./ado.ts";
+import { registerAgent } from "./agent.ts";
+export { AgentDO, AnchorDO } from "./listener.ts";
 
 interface Env {
   JOBS: DurableObjectNamespace; SHARED_SECRET: string; GITHUB_DISPATCH_TOKEN: string;
+  AGENTS: DurableObjectNamespace; ANCHORS: DurableObjectNamespace; STORE_KEY: string; ADMIN_KEY: string; AGENT_ORG: string; AGENT_POOL_ID: string;
   GITHUB_REPO: string; GITHUB_WORKFLOW: string; OIDC_AUDIENCE: string; NO_RUNNER_SECONDS: string; HEARTBEAT_TIMEOUT_SECONDS: string;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +51,39 @@ export default {
       const id = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => x.toString(16).padStart(2, "0")).join("");
       const r = await env.JOBS.get(env.JOBS.idFromName(id)).fetch("https://do/create", { method: "POST", body: JSON.stringify({ id, job: b }) });
       return r.status === 200 ? json({ id }, 202) : json({ error: "create failed" }, 502);
+    }
+    // admin (shared secret): synthetic agents and stored anchor messages
+    if (parts[0] === "admin") {
+      if (!env.ADMIN_KEY || !safeEqual(basicPassword(req), env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
+      if (req.method === "POST" && parts[1] === "agents" && !parts[2]) {
+        const b: any = await req.json().catch(() => ({}));
+        const names: string[] = [];
+        for (let i = Number(b.from ?? 1); i < Number(b.from ?? 1) + Number(b.count ?? 1); i++) {
+          const name = "ra-slot-" + i;
+          const identity = await registerAgent(env.AGENT_ORG, Number(env.AGENT_POOL_ID), name, String(b.pat));
+          await env.AGENTS.get(env.AGENTS.idFromName(name)).fetch("https://do/init", { method: "POST", body: JSON.stringify({ identity }) });
+          names.push(name);
+        }
+        return json({ registered: names });
+      }
+      if (req.method === "GET" && parts[1] === "agents" && parts[2]) return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/status");
+      if (req.method === "POST" && parts[1] === "agents" && parts[2] && parts[3] === "start") return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/start");
+      if (req.method === "POST" && parts[1] === "agents" && parts[2]) return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/stop");
+      if (req.method === "GET" && parts[1] === "anchors" && parts[2]) return env.ANCHORS.get(env.ANCHORS.idFromName("anchor:" + parts[2])).fetch("https://do/meta");
+      if (req.method === "POST" && parts[1] === "anchors" && parts[2]) {
+        // run a stored message on a runner: take it, build the hand-off, create the job as POST /jobs does
+        const r = await env.ANCHORS.get(env.ANCHORS.idFromName("anchor:" + parts[2])).fetch("https://do/take", { method: "POST", body: "{}" });
+        if (r.status !== 200) return json({ error: "no stored message" }, 404);
+        const message: any = await r.json();
+        const b: any = await req.json().catch(() => ({}));
+        const ep = (message.resources?.endpoints || []).find((e: any) => e.name === "SystemVssConnection");
+        const job = { projectId: message.plan.scopeIdentifier, planId: message.plan.planId, jobId: message.jobId, timelineId: message.timeline.id, taskInstanceId: message.jobId,
+          hubName: String(message.plan.planType || "Build").toLowerCase(), planUrl: String(ep?.url || "").replace(/\/$/, "") + "/", token: ep?.authorization?.parameters?.AccessToken, runner: b.runner || "ubuntu", message };
+        const id = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => x.toString(16).padStart(2, "0")).join("");
+        const c = await env.JOBS.get(env.JOBS.idFromName(id)).fetch("https://do/create", { method: "POST", body: JSON.stringify({ id, job }) });
+        return c.status === 200 ? json({ id }, 202) : json({ error: "create failed" }, 502);
+      }
+      return json({ error: "not found" }, 404);
     }
     // runner -> coordinator: /runner/<id>/(claim|heartbeat|done), GitHub OIDC bearer
     if (req.method === "POST" && parts[0] === "runner" && parts.length === 3 && /^[0-9a-f]{40}$/.test(parts[1])) {
