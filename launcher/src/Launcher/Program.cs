@@ -33,7 +33,20 @@ try
         collectionId = JsonNode.Parse(await res.Content.ReadAsStringAsync())?["instanceId"]?.GetValue<string>() ?? Guid.Empty.ToString();
     }
     JsonObject message;
-    try { message = MessageBuilder.Build(job, catalog, collectionId); }
+    JsonNode? runRepositories = null;
+    if (MessageBuilder.CheckoutAliases(job).Any(a => a != "self"))
+    {
+        // The job token reads the run's own resources: alias -> repository id, full name, ref, version.
+        var v = job["vars"]!;
+        using var rq = new HttpRequestMessage(HttpMethod.Get, col + job["projectId"]!.GetValue<string>() + "/_apis/pipelines/" + v["System.DefinitionId"] + "/runs/" + v["Build.BuildId"] + "?api-version=7.1");
+        rq.Headers.Authorization = new("Bearer", token);
+        using var rs = await http.SendAsync(rq);
+        var body = await rs.Content.ReadAsStringAsync();
+        if (!rs.IsSuccessStatusCode) return await Fail("unsupported: reading the run's repository resources failed with HTTP " + (int)rs.StatusCode);
+        runRepositories = JsonNode.Parse(body)?["resources"]?["repositories"];
+        Console.WriteLine("launcher: run resources listed " + (runRepositories is JsonObject ro ? string.Join(",", ro.Select(x => x.Key)) : "no repositories") + " (HTTP " + (int)rs.StatusCode + ")");
+    }
+    try { message = MessageBuilder.Build(job, catalog, collectionId, null, runRepositories); }
     catch (NotSupportedException e) { return await Fail("unsupported: " + e.Message); }
     var agentDir = await AgentCache.EnsureAsync(http, cacheDir, version);
     AgentCache.WriteSettings(agentDir, col.TrimEnd('/'), Environment.GetEnvironmentVariable("RUNNER_NAME"));
