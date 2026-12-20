@@ -5,7 +5,7 @@ namespace RunnerAgent;
 /// <summary>Builds the PipelineAgentJobRequest the stock Agent.Worker reads, from the delivered job.</summary>
 public static class MessageBuilder
 {
-    public static JsonObject Build(JsonNode job, TaskCatalog catalog, string collectionId, Func<Guid>? newId = null)
+    public static JsonObject Build(JsonNode job, TaskCatalog catalog, string collectionId, Func<Guid>? newId = null, JsonNode? runRepositories = null)
     {
         newId ??= Guid.NewGuid;
         string S(string k) => job[k]?.GetValue<string>() ?? throw new InvalidOperationException("missing " + k);
@@ -71,6 +71,29 @@ public static class MessageBuilder
             },
         };
 
+        // Other repository resources: values come from the run's resources (alias -> repository id, full name, ref, version), as Azure DevOps reports them.
+        var repos = new JsonArray(repo);
+        foreach (var alias in CheckoutAliases(job).Where(a => a != "self"))
+        {
+            var rr = runRepositories?[alias] ?? throw new NotSupportedException("checkout of '" + alias + "': the run has no repository resource with that alias");
+            var full = rr["repository"]?["fullName"]?.GetValue<string>() ?? "";
+            var slash = full.IndexOf('/');
+            var rProject = slash > 0 ? full[..slash] : V("System.TeamProject");
+            var rName = slash > 0 ? full[(slash + 1)..] : full;
+            var rId = rr["repository"]?["id"]?.GetValue<string>() ?? "";
+            var rRef = rr["refName"]?.GetValue<string>() ?? "";
+            var rUrl = col + Uri.EscapeDataString(rProject) + "/_git/" + Uri.EscapeDataString(rName);
+            repos.Add(new JsonObject
+            {
+                ["endpoint"] = new JsonObject { ["id"] = endpointId, ["name"] = "SystemVssConnection" },
+                ["alias"] = alias, ["id"] = rId, ["type"] = "git", ["url"] = rUrl, ["version"] = rr["version"]?.GetValue<string>() ?? "",
+                ["properties"] = new JsonObject
+                {
+                    ["id"] = rId, ["name"] = rName, ["fullName"] = full, ["ref"] = rRef, ["type"] = "git", ["url"] = rUrl, ["project"] = rProject,
+                },
+            });
+        }
+
         var steps = new JsonArray();
         var n = 0;
         foreach (var s in job["steps"]?.AsArray() ?? new JsonArray()) steps.Add(BuildStep(s!, catalog, newId, ++n));
@@ -92,7 +115,7 @@ public static class MessageBuilder
                     ["id"] = endpointId, ["type"] = "Generic", ["data"] = new JsonObject(), ["name"] = "SystemVssConnection", ["url"] = col,
                     ["authorization"] = new JsonObject { ["parameters"] = new JsonObject { ["AccessToken"] = token }, ["scheme"] = "OAuth" },
                 }),
-                ["repositories"] = new JsonArray(repo),
+                ["repositories"] = repos,
             },
             ["workspace"] = new JsonObject { ["clean"] = null },
             ["variables"] = variables,
@@ -102,6 +125,17 @@ public static class MessageBuilder
     }
 
     public const string CheckoutTaskId = "6d15af64-176c-496d-b583-fd2ae21d4df4";
+
+    /// <summary>Aliases of the checkout steps in the job, in order (the plain and the compiled task form).</summary>
+    public static IEnumerable<string> CheckoutAliases(JsonNode job)
+    {
+        foreach (var s in job["steps"]?.AsArray() ?? new JsonArray())
+        {
+            if (s?["checkout"] is not null) yield return s["checkout"]!.ToString();
+            else if (s?["task"]?.GetValue<string>() is { } t && t.StartsWith(CheckoutTaskId, StringComparison.OrdinalIgnoreCase))
+                yield return s["inputs"]?["repository"]?.ToString() ?? "self";
+        }
+    }
 
     static JsonObject BuildCheckout(JsonNode s, JsonNode src, string repo, Func<Guid> newId, int n)
     {
