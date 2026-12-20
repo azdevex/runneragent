@@ -19,7 +19,7 @@ env:
 jobs:
   run:
     if: ${{ inputs.runner != 'ignore' }}
-    runs-on: ${{ inputs.runner == 'ubuntu' && 'ubuntu-latest' || inputs.runner }}
+    runs-on: ${{ inputs.runner == 'ubuntu' && 'ubuntu-latest' || inputs.runner == 'windows' && 'windows-latest' || inputs.runner }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +33,7 @@ jobs:
         env:
           JOB_ID: ${{ inputs.id }}
           CACHE_DIR: ${{ runner.temp }}/agentcache
+        shell: bash
         run: |
           set +x
           umask 077

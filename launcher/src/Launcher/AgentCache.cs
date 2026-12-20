@@ -8,8 +8,11 @@ public static class AgentCache
 {
     public const string DefaultVersion = "5.282.0";
 
-    public static string DownloadUrl(string version, string os = "linux", string arch = "x64") =>
-        $"https://download.agent.dev.azure.com/agent/{version}/pipelines-agent-{os}-{arch}-{version}.tar.gz";
+    public static string DownloadUrl(string version, string? os = null, string arch = "x64")
+    {
+        os ??= OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        return $"https://download.agent.dev.azure.com/agent/{version}/pipelines-agent-{os}-{arch}-{version}." + (os == "win" ? "zip" : "tar.gz");
+    }
 
     public static string AgentDir(string cacheRoot, string version) => Path.Combine(cacheRoot, "agent-" + version);
 
@@ -18,12 +21,17 @@ public static class AgentCache
         var dir = AgentDir(cacheRoot, version);
         if (File.Exists(WorkerPath(dir))) return dir;
         Directory.CreateDirectory(dir);
-        var tar = Path.Combine(cacheRoot, "agent-" + version + ".tar.gz");
+        var win = OperatingSystem.IsWindows();
+        var tar = Path.Combine(cacheRoot, "agent-" + version + (win ? ".zip" : ".tar.gz"));
         await using (var s = await http.GetStreamAsync(DownloadUrl(version)))
         await using (var f = File.Create(tar)) await s.CopyToAsync(f);
-        var p = Process.Start(new ProcessStartInfo("tar") { ArgumentList = { "xzf", tar, "-C", dir } })!;
-        await p.WaitForExitAsync();
-        if (p.ExitCode != 0) throw new InvalidOperationException("agent extract failed");
+        if (win) System.IO.Compression.ZipFile.ExtractToDirectory(tar, dir, true);
+        else
+        {
+            var p = Process.Start(new ProcessStartInfo("tar") { ArgumentList = { "xzf", tar, "-C", dir } })!;
+            await p.WaitForExitAsync();
+            if (p.ExitCode != 0) throw new InvalidOperationException("agent extract failed");
+        }
         File.Delete(tar);
         return dir;
     }

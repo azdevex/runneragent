@@ -16,6 +16,15 @@ parameters:
 - name: timeoutInMinutes
   type: number
   default: 60
+- name: variables
+  type: object
+  default: {}
+- name: secrets
+  type: object
+  default: {}
+- name: jobVariables
+  type: object
+  default: {}
 - name: connection
   type: string
   default: runneragent-coordinator
@@ -24,9 +33,12 @@ jobs:
   displayName: ${{ coalesce(parameters.displayName, parameters.name) }}
   dependsOn: ${{ parameters.dependsOn }}
   pool: server
+  ${{ if gt(length(parameters.jobVariables), 0) }}:
+    variables: ${{ parameters.jobVariables }}
   timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
   steps:
   - task: InvokeRESTAPI@1
+    name: runneragent
     displayName: hand job to runneragent
     inputs:
       connectionType: connectedServiceName
@@ -36,4 +48,4 @@ jobs:
       headers: '{"Content-Type":"application/json"}'
       waitForCompletion: true
       body: |
-        {"planUrl":"$(system.CollectionUri)","projectId":"$(system.TeamProjectId)","hubName":"$(system.HostType)","planId":"$(system.PlanId)","jobId":"$(system.JobId)","timelineId":"$(system.TimelineId)","taskInstanceId":"$(system.TaskInstanceId)","token":"$(system.AccessToken)","jobName":"$(system.JobName)","displayName":${{ convertToJson(coalesce(parameters.displayName, parameters.name)) }},"runner":"${{ parameters.runner }}","vars":{"System.TeamProject":"$(System.TeamProject)","Build.BuildId":"$(Build.BuildId)","Build.BuildNumber":"$(Build.BuildNumber)","Build.DefinitionName":"$(Build.DefinitionName)","System.DefinitionId":"$(System.DefinitionId)","Build.Repository.ID":"$(Build.Repository.ID)","Build.Repository.Name":"$(Build.Repository.Name)","Build.Repository.Uri":"$(Build.Repository.Uri)","Build.SourceBranch":"$(Build.SourceBranch)","Build.SourceVersion":"$(Build.SourceVersion)","Build.Reason":"$(Build.Reason)"},"steps":${{ convertToJson(parameters.steps) }}}
+        {"planUrl":"$(system.CollectionUri)","projectId":"$(system.TeamProjectId)","hubName":"$(system.HostType)","planId":"$(system.PlanId)","jobId":"$(system.JobId)","timelineId":"$(system.TimelineId)","taskInstanceId":"$(system.TaskInstanceId)","token":"$(system.AccessToken)","jobName":"$(system.JobName)","displayName":${{ convertToJson(coalesce(parameters.displayName, parameters.name)) }},"runner":"${{ parameters.runner }}","vars":{"System.TeamProject":"$(System.TeamProject)","Build.BuildId":"$(Build.BuildId)","Build.BuildNumber":"$(Build.BuildNumber)","Build.DefinitionName":"$(Build.DefinitionName)","System.DefinitionId":"$(System.DefinitionId)","Build.Repository.ID":"$(Build.Repository.ID)","Build.Repository.Name":"$(Build.Repository.Name)","Build.Repository.Uri":"$(Build.Repository.Uri)","Build.SourceBranch":"$(Build.SourceBranch)","Build.SourceVersion":"$(Build.SourceVersion)","Build.Reason":"$(Build.Reason)"},"userVars":${{ convertToJson(parameters.variables) }},"secretVars":${{ convertToJson(parameters.secrets) }},"steps":${{ convertToJson(parameters.steps) }}}

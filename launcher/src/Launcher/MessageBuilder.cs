@@ -37,6 +37,20 @@ public static class MessageBuilder
             if (v is not null && !variables.ContainsKey(key)) variables[key] = Var(v.GetValue<string>());
         }
 
+        // Author-declared variables: "vars" (plain) and "secrets" (isSecret: masked by the stock worker, reach a step only via env/macro mapping).
+        // A value still of the form $(name) means Azure DevOps had no such variable: it is dropped, not delivered.
+        AddUser(job["userVars"], false);
+        AddUser(job["secretVars"], true);
+        void AddUser(JsonNode? src, bool secret)
+        {
+            foreach (var (k, v) in src?.AsObject() ?? new JsonObject())
+            {
+                var val = v?.ToString() ?? "";
+                if (val == "$(" + k + ")" || val.StartsWith("$[")) continue;
+                variables[k.ToLowerInvariant()] = Var(val, secret);
+            }
+        }
+
         var repoId = V("Build.Repository.ID");
         var repoName = V("Build.Repository.Name");
         var repoUrl = V("Build.Repository.Uri");
@@ -81,8 +95,34 @@ public static class MessageBuilder
         };
     }
 
+    public const string CheckoutTaskId = "6d15af64-176c-496d-b583-fd2ae21d4df4";
+
+    static JsonObject BuildCheckout(JsonNode s, Func<Guid> newId, int n)
+    {
+        var repo = s["checkout"]!.ToString();
+        if (repo != "self") throw new NotSupportedException("checkout of '" + repo + "' needs a repository resource, which is not supported in this slice (only 'self')");
+        var inputs = new JsonObject { ["repository"] = "self" };
+        foreach (var k in new[] { "clean", "fetchDepth", "fetchTags", "lfs", "submodules", "persistCredentials", "path", "fetchFilter" })
+            if (s[k] is not null) inputs[k] = s[k]!.ToString().ToLowerInvariant() is var l && (l == "true" || l == "false") ? l : s[k]!.ToString();
+        return new JsonObject
+        {
+            ["type"] = "task",
+            ["reference"] = new JsonObject { ["id"] = CheckoutTaskId, ["name"] = "Checkout", ["version"] = "1.0.0" },
+            ["id"] = newId().ToString(),
+            ["name"] = s["name"]?.GetValue<string>() ?? "step" + n,
+            ["displayName"] = s["displayName"]?.GetValue<string>() ?? "Checkout",
+            ["enabled"] = true,
+            ["condition"] = s["condition"]?.GetValue<string>() ?? "succeeded()",
+            ["continueOnError"] = false,
+            ["timeoutInMinutes"] = 0,
+            ["inputs"] = inputs,
+            ["environment"] = new JsonObject(),
+        };
+    }
+
     static JsonObject BuildStep(JsonNode s, TaskCatalog catalog, Func<Guid> newId, int n)
     {
+        if (s["checkout"] is not null) return BuildCheckout(s, newId, n);
         var task = s["task"]?.GetValue<string>();
         if (task is null)
         {
