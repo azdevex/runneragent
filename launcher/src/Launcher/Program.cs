@@ -39,12 +39,10 @@ try
     AgentCache.WriteSettings(agentDir, col.TrimEnd('/'), Environment.GetEnvironmentVariable("RUNNER_NAME"));
     try
     {
-        // Runner details for the worker's Initialize job log and the job's top-level log. Never fails the job.
+        // Runner details in the job's top-level log only. Never fails the job.
         var info = RunnerInfo.Collect(http, cacheDir);
         var top = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "runneragent runner details:\n" + info);
         Console.WriteLine("launcher: job log " + (top ? "accepted" : "did not accept") + " the runner details");
-        // The stock worker prints .setup_info groups in "Initialize job"; no extra step.
-        File.WriteAllText(Path.Combine(agentDir, ".setup_info"), RunnerInfo.SetupInfoJson(info));
     }
     catch { }
     Console.WriteLine($"launcher: ready after {sw.Elapsed.TotalSeconds:F1}s, starting stock Agent.Worker {version}");
