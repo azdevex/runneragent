@@ -28,7 +28,7 @@ try
     JsonObject message;
     if (stored != null)
     {
-        message = (JsonObject)new KeepIdentity().Apply(stored, job); // identity decided later: swap this class
+        message = (JsonObject)(job["identity"] != null ? (IIdentitySwap)new SiblingIdentity() : new KeepIdentity()).Apply(stored, job); // identity decided later: swap this class
         Console.WriteLine("launcher: running a stored message");
     }
     else

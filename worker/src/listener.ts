@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { accessToken, createSession, decryptBody, deleteMessage, deleteSession, finishRequest, nextMessage, seal, unseal, type AgentIdentity, type Session } from "./agent.ts";
 
-export interface ListenerEnv { AGENTS: DurableObjectNamespace; ANCHORS: DurableObjectNamespace; STORE_KEY: string; AGENT_ORG: string; AGENT_POOL_ID: string }
+export interface ListenerEnv { AGENTS: DurableObjectNamespace; ANCHORS: DurableObjectNamespace; STORE_KEY: string; AGENT_ORG: string; AGENT_POOL_ID: string; AUTO_RUN?: string; SELF_URL: string; ADMIN_KEY: string }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const UNCLAIMED_MS = 24 * 3600_000;
 
@@ -67,6 +67,10 @@ export class AgentDO extends DurableObject<ListenerEnv> {
           const a = this.env.ANCHORS.get(this.env.ANCHORS.idFromName("anchor:" + String(j.jobId)));
           await a.fetch("https://do/put", { method: "POST", body: JSON.stringify({ sealed: await seal(this.env.STORE_KEY, body), meta: { jobId: j.jobId, planId: j.plan?.planId, requestId, jobName: j.jobName, at: Date.now() } }) });
           await finishRequest(org, pool, requestId, token, "succeeded");
+          if (this.env.AUTO_RUN === "1") {
+            const k = this.env.ADMIN_KEY;
+            await fetch(this.env.SELF_URL + "/admin/anchors/" + String(j.jobId), { method: "POST", headers: { Authorization: "Basic " + btoa(":" + k) }, body: JSON.stringify({ runner: "ubuntu", sibling: /_anchor$/.test(String(j.jobName)) }) });
+          }
           await st.put("messages", (((await st.get("messages")) as number) || 0) + 1);
         }
         await deleteMessage(org, pool, s.sessionId, Number(m.messageId), token);
