@@ -1,0 +1,9 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Long
+    steps:
+    - bash: |
+        for i in $(seq 1 60); do echo "tick $i $(date -u +%T)"; sleep 10; done
+      displayName: long step

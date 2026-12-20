@@ -1,0 +1,18 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: First
+    runner: ubuntu
+    steps:
+    - script: echo first job on $(Agent.MachineName) && echo "user step output line"
+      displayName: say hello
+    - bash: |
+        echo "bash step"
+        uname -a
+- template: pseudo-job.yml
+  parameters:
+    name: Second
+    dependsOn: First
+    steps:
+    - script: echo second job

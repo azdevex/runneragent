@@ -1,0 +1,16 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Fails
+    steps:
+    - script: echo before failure
+    - script: echo failing now && exit 3
+      displayName: failing step
+    - script: echo should be skipped
+- template: pseudo-job.yml
+  parameters:
+    name: Dependent
+    dependsOn: Fails
+    steps:
+    - script: echo must not run

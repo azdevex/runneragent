@@ -1,0 +1,15 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Try
+    steps:
+    - checkout: self
+    - script: echo after checkout
+- template: pseudo-job.yml
+  parameters:
+    name: Cond
+    steps:
+    - script: echo conditional
+      condition: eq(variables['Build.Reason'], 'Manual')
+    - script: echo runtime expr $[ variables['Build.BuildId'] ]

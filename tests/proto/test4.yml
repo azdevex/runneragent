@@ -1,0 +1,8 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Ignored
+    runner: ignore
+    steps:
+    - script: echo never runs

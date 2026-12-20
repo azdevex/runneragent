@@ -1,0 +1,11 @@
+trigger: none
+jobs:
+- job: Producer
+  pool: server
+  steps:
+  - script: echo "##vso[task.setvariable variable=x;isOutput=true]1"
+- template: pseudo-job.yml
+  parameters:
+    name: Matrixed
+    steps:
+    - script: echo matrix is a job-level feature, template has no strategy

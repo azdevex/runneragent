@@ -1,0 +1,9 @@
+trigger: none
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Print
+    steps:
+    - bash: |
+        for i in $(seq 1 60); do echo "line $i at $(date -u +%T)"; sleep 10; done
+      displayName: print for 10 minutes
