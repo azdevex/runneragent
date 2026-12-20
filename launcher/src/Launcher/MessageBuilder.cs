@@ -154,7 +154,7 @@ public static class MessageBuilder
         }
         var r = catalog.Resolve(task);
         var inputs = new JsonObject();
-        foreach (var (k, v) in s["inputs"]?.AsObject() ?? new JsonObject()) inputs[k] = v?.ToString() ?? "";
+        foreach (var (k, v) in s["inputs"]?.AsObject() ?? new JsonObject()) inputs[catalog.InputName(r.Id, k)] = v?.ToString() ?? "";
         var env = new JsonObject();
         foreach (var (k, v) in s["env"]?.AsObject() ?? new JsonObject()) env[k] = v?.ToString() ?? "";
         var step = new JsonObject

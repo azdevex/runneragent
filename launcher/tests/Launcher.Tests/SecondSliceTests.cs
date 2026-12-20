@@ -49,6 +49,14 @@ public class SecondSliceTests
     }
 
     [Fact]
+    public void InputAliasesAreMappedToInputNames()
+    {
+        var c = TaskCatalog.FromJson("""{"value":[{"id":"x1","name":"Publish","version":{"major":1,"minor":0,"patch":0},"inputs":[{"name":"path","aliases":["targetPath"]}]}]}""");
+        var m = MessageBuilder.Build(Job("", """[{"task":"Publish@1","inputs":{"targetPath":"out"}}]"""), c, "c");
+        Assert.Equal("out", (string?)m["steps"]![0]!["inputs"]!["path"]);
+    }
+
+    [Fact]
     public void ConditionsAndEnvPassThrough()
     {
         var m = MessageBuilder.Build(Job("", """[{"task":"Bash@3","condition":"failed()","env":{"A":"b"},"inputs":{"script":"x"}}]"""), Catalog(), "c");
