@@ -51,10 +51,13 @@ Changes an author makes:
 6. Nothing else in the pipeline changes (stages, triggers, other jobs on other pools).
 
 ## Not supported
-- `strategy` (matrix, parallel), container jobs, service containers, `resources` repositories (`checkout: <alias>`); use `git clone` for public repositories.
+- `strategy` (matrix, parallel), container jobs, service containers, `resources` repositories of type GitHub; use `git clone` for public repositories.
 - `$[ ]` runtime expressions inside steps; `condition:` and `$(var)` work.
 - Runners other than `ubuntu` and `windows`; job-level `condition` and `continueOnError` on the template are not parameters.
 - Live step logs through the API while the step runs (same as a Microsoft-hosted agent).
 
 ## Job options
 `condition`, `continueOnError` and `strategy` (matrix) are template parameters with their normal meaning. `$[ ]` works in `jobVariables` (a `variables:` mapping) and `condition`, not inside scripts.
+
+## Checking out other Azure DevOps repositories
+Declare the repository under `resources.repositories` and add `- checkout: <alias>` to the steps. Add `uses: repositories: [<alias>]` to the server job (the template can take it as a parameter): without it Azure DevOps does not authorize the job token for the other repository and the fetch fails with TF401019. No keys are needed. Azure DevOps asks for a one-time permit of the repository resource for each pipeline (and of the coordinator service connection for a new pipeline), as for any agent pipeline. A repository in another project also needs its own permit and the usual access for the project's build identity; `persistCredentials: true` then lets a script push only if the build identity has the Git 'Contribute' permission on that repository.
