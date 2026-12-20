@@ -16,3 +16,5 @@ What does not work or differs:
 - Startup takes roughly half a minute (workflow dispatch plus runner start).
 
 Details of the design are in design.md; how to move a pipeline over is in migrating.md.
+
+Third slice: faster startup from a commit-keyed cache, 12 and 30 job runs, job-level condition, continueOnError and matrix strategy.

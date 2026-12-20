@@ -47,3 +47,12 @@ Launcher (C#, .NET 10) -> stock Agent.Worker (5.282.0, unmodified, spawnclient o
 ## Known limits
 Steps are JSON from the server: `$(...)` macros are expanded by Azure DevOps at post time, so secret variables
 referenced in steps reach the Worker (and its Durable Object). The job token lives in the Worker for the job's duration.
+
+## Startup (third slice)
+The workflow restores the published launcher and the stock agent from one cache keyed by commit, agent version and OS. Checkout and the launcher build run only on a cache miss, so a repeat run spends about 2 s on restore (Ubuntu) or 7 s (Windows) before the worker starts; a miss still costs the old 12-18 s.
+
+## Job-level options
+The template takes `condition` (string), `continueOnError` (boolean) and `strategy` (object). They are put on the server job itself, so Azure DevOps evaluates them: a job whose condition is false is skipped without a runner, a failed job with `continueOnError: true` makes the run partially succeeded, and `strategy: matrix` is expanded by Azure DevOps into one server job per leg (each hands its steps to a runner; the leg's variables are available as `$(name)` in steps). `jobVariables` values written as `$[ ... ]` are evaluated by Azure DevOps. Inside a script `$[ ]` is not evaluated (as on a normal agent).
+
+## Scale
+12 and 30 independent jobs (half Ubuntu, half Windows) all ran green. Azure DevOps starts server jobs over about a minute for 30; GitHub started every run without queueing. No throttling or refusal was seen.

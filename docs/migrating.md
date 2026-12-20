@@ -55,3 +55,6 @@ Changes an author makes:
 - `$[ ]` runtime expressions inside steps; `condition:` and `$(var)` work.
 - Runners other than `ubuntu` and `windows`; job-level `condition` and `continueOnError` on the template are not parameters.
 - Live step logs through the API while the step runs (same as a Microsoft-hosted agent).
+
+## Job options
+`condition`, `continueOnError` and `strategy` (matrix) are template parameters with their normal meaning. `$[ ]` works in `jobVariables` (a `variables:` mapping) and `condition`, not inside scripts.

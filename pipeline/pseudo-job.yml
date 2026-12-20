@@ -25,6 +25,15 @@ parameters:
 - name: jobVariables
   type: object
   default: {}
+- name: condition
+  type: string
+  default: ''
+- name: continueOnError
+  type: boolean
+  default: false
+- name: strategy
+  type: object
+  default: {}
 - name: connection
   type: string
   default: runneragent-coordinator
@@ -33,8 +42,13 @@ jobs:
   displayName: ${{ coalesce(parameters.displayName, parameters.name) }}
   dependsOn: ${{ parameters.dependsOn }}
   pool: server
+  continueOnError: ${{ parameters.continueOnError }}
+  ${{ if ne(parameters.condition, '') }}:
+    condition: ${{ parameters.condition }}
+  ${{ if ne(length(parameters.strategy), 0) }}:
+    strategy: ${{ parameters.strategy }}
   variables:
-    runneragent.template: '2'
+    runneragent.template: '3'
     ${{ each v in parameters.jobVariables }}:
       ${{ v.key }}: ${{ v.value }}
   timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
