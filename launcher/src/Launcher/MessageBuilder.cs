@@ -30,6 +30,7 @@ public static class MessageBuilder
             ["system.taskinstanceid"] = Var(S("taskInstanceId")),
             ["system.accesstoken"] = Var(token, true),
             ["system.debug"] = Var("false"),
+            ["system.servertype"] = Var("Hosted"),
         };
         foreach (var (k, v) in vars)
         {
