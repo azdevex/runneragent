@@ -1,0 +1,57 @@
+# Moving a pipeline to runneragent
+
+Put `pipeline/pseudo-job.yml` in your repository and create a generic service connection named `runneragent-coordinator`
+(URL of the coordinator, password = shared secret). Authorize it for the pipeline.
+
+## Before
+```yaml
+jobs:
+- job: Build
+  pool:
+    vmImage: ubuntu-latest
+  variables:
+    config: Release
+  steps:
+  - checkout: self
+  - script: dotnet build -c $(config)
+  - script: dotnet publish -o out
+    env:
+      API_KEY: $(apiKey)
+  - publish: out
+    artifact: drop
+```
+
+## After
+```yaml
+jobs:
+- template: pseudo-job.yml
+  parameters:
+    name: Build
+    runner: ubuntu            # or windows
+    variables:                # was: job-level variables
+      config: Release
+    secrets:                  # secret variables the steps use
+      apiKey: $(apiKey)
+    steps:                    # unchanged
+    - checkout: self
+    - script: dotnet build -c $(config)
+    - script: dotnet publish -o out
+      env:
+        API_KEY: $(apiKey)
+    - publish: out
+      artifact: drop
+```
+
+Changes an author makes:
+1. Replace `job:` + `pool:` with `- template: pseudo-job.yml` and `parameters:`; `job` becomes `name`, `displayName` stays `displayName`.
+2. `pool.vmImage` becomes `runner: ubuntu` or `runner: windows`.
+3. Job `variables:` move to the `variables` parameter; secret ones used by steps also go in `secrets`.
+4. `dependsOn`, `timeoutInMinutes` are parameters with the same meaning. Other job-level variables read by the server job go in `jobVariables`.
+5. Steps go under `steps` unchanged. Output variables (`isOutput=true`) work as before; read them from a dependent job as usual.
+6. Nothing else in the pipeline changes (stages, triggers, other jobs on other pools).
+
+## Not supported
+- `strategy` (matrix, parallel), container jobs, service containers, `resources` repositories (`checkout: <alias>`); use `git clone` for public repositories.
+- `$[ ]` runtime expressions inside steps; `condition:` and `$(var)` work.
+- Runners other than `ubuntu` and `windows`; job-level `condition` and `continueOnError` on the template are not parameters.
+- Live step logs through the API while the step runs (same as a Microsoft-hosted agent).

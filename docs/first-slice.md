@@ -1,38 +1,18 @@
-# First slice results (project Proto, pipelines runneragent-test-1..7, branch runneragent-tests)
+# Status and limits
 
-Worker: https://runneragent.ref12cf.workers.dev. Everything below was measured on 2026-12-20 unless marked *assumption*.
-Runs: https://dev.azure.com/ref12/Proto/_build/results?buildId=<id>.
+What works (checked on Ubuntu and Windows runners):
+- A server job from the template hands its steps to the coordinator; the unmodified Azure Pipelines worker runs them on a GitHub Actions runner and reports straight to Azure DevOps (steps, logs, timeline, results).
+- Step kinds: `script`, `bash`, `pwsh`, tasks by `name@major`, and `checkout: self`.
+- Variables, mapped secrets, output variables between jobs, artifact publish/download, `dependsOn`, step conditions (`succeeded()`, `failed()`, `always()`, comparisons on `variables[...]`).
+- Failure (later steps skip, dependents skip) and cancellation (the job ends canceled, the worker stops within about a minute).
+- A first "Runner" step prints the workflow run, runner name, OS and image, CPUs, memory, free disk and Azure region (or "unknown"). The same lines go to the job's own log.
 
-1. **Two dependent jobs, green** - build 39122 (First, then Second): both succeeded, steps (`say hello`, Bash step, CmdLine step)
-   and logs visible under each job. Earlier runs 39119-39121 failed while the launcher was being fixed
-   (404 from "//jobs"; worker variable names must be lower case).
-2. **Failing step** - build 39123: step exit 3 -> job and run failed, the next step skipped, dependent job skipped.
-3. **Cancel during a long step** - build 39124 (cancel PATCH at 06:36:19Z): ADO ended the waiting task at 06:36:34 (+15 s),
-   the Worker's alarm told the runner to stop and the launcher saw it at 06:36:41 (+22 s), ADO closed the job and step as
-   canceled at 06:36:51 (+32 s), the stock worker process exited at 06:37:18 (+59 s; exit 102, one minute cancel grace).
-   Job result: canceled.
-4. **Runner never calls in** - build 39125 (runner: ignore, workflow run skipped): dispatched 06:34:40, failed by the Worker
-   at 06:38:39 (~4 min = the 240 s limit plus alarm step) with "No runner picked up the job within 4 minutes".
-5. **10-minute printing step** - build 39126. **Not readable while running**: the step record had no log (`log: null`) and the
-   build's log list had no log for it until the step ended (the step log, ids 6-8, was created 06:45:13, the step started 06:35:11).
-   Only the live console feed existed. The stock worker uploads logs at step end. Needed: a log uploader that appends to
-   the log in pieces (create log + record log reference at step start, POST appended lines) - the launcher would have to proxy/tap
-   the worker's output, which the unmodified worker does not expose; this is the open item. (Live-feed view while running was not inspected visually.)
-6. **Step kinds** - build 39127: `script`, `bash`, `pwsh` and `NodeTool@0` (plus node --version) all succeeded.
-   Tried once, not supported: `checkout: self` (launcher rejects the step kind, job fails: build 39128 "Try");
-   `$[ ]` in a script is delivered literally (bash tried to run it, step failed); a `condition: eq(variables['Build.Reason'],'Manual')`
-   ran (build 39128 "Cond", first step succeeded). Output variables between jobs and matrix were *not tried* (template has no output plumbing / strategy).
+What does not work or differs:
+- `$[ ]` runtime expressions inside a script are not evaluated (the text reaches the script as it is). `$(var)` macros are expanded by Azure DevOps.
+- Repository checkout other than `self` (a repository resource, for example on GitHub) is not supported; use plain `git clone` in a script for public repositories.
+- No matrix or `strategy` in the template, no container jobs, no runner pools other than the labels the workflow knows.
+- Secrets referenced as `$(name)` in steps are expanded by Azure DevOps and so pass through the coordinator for the job's duration.
+- Logs of a step are not readable through the logs API while the step runs; they appear when the step ends. This is what the stock worker does on a Microsoft-hosted agent too (it uploads a log when the step ends or an 8 MiB page fills); the live console uses a separate feed.
+- Startup takes roughly half a minute (workflow dispatch plus runner start).
 
-## Created resources
-Worker `runneragent` (+ Durable Object class JobDO, secrets SHARED_SECRET, GITHUB_DISPATCH_TOKEN); hexad secret RUNNERAGENT_SHARED_SECRET;
-Proto: generic service connection `runneragent-coordinator` (authorized per pipeline), pipelines runneragent-test-1..7 (ids 113-119), branch `runneragent-tests`.
-Cleaned: ref12labs/hexbox branch pseudo-agent-test and secret PSEUDO_AGENT_QUEUE_SAS deleted (HTTP 204). Proto pipelines 107-112, pool, queue untouched.
-Runs 39119-39121 failed (setup), 39124 canceled by me; all other runs finished. Nothing is left running.
-
-## GitHub Actions minutes
-About 8 workflow runs with a job, roughly 8 min of wall time plus the 10-minute print job; billed (rounded up per job) about 20 min. Exact billing not queried.
-
-## Not supported / next
-checkout, output variables, `$[ ]`, matrix, container jobs, secrets handling beyond macro expansion, runners other than ubuntu, Windows launcher run (tests pass logic-wise; Linux pipes only).
-Next: incremental log upload for long steps; checkout via a proper repository resource; use a GitHub App token for dispatch instead of the owner's token; tighten the stop grace.
-Tests: worker `npm test` (19), launcher `dotnet test` (9); none skipped; run on Linux only here (Windows not run, paths use Path APIs).
+Details of the design are in design.md; how to move a pipeline over is in migrating.md.

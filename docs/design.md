@@ -36,6 +36,14 @@ Launcher (C#, .NET 10) -> stock Agent.Worker (5.282.0, unmodified, spawnclient o
 - **.github/workflows/run-job.yml**: gets the OIDC token, claims the job (masking token and OIDC jwt), runs the launcher.
   `runner: ignore` makes the job skip (used to test the no-runner timeout).
 
+## Runner details and logs
+- The launcher prepends a "Runner" step (PowerShell task) that prints the workflow run link, runner name, OS and image, CPUs, memory,
+  free disk and the Azure region. The region comes from the instance metadata address with a 1.5 s timeout; any failure prints "unknown"
+  and never fails the job. The same text is appended to the job's own top-level log (best effort). The job record's worker name is the runner name.
+- Step logs are written by the stock worker exactly as on a Microsoft-hosted agent: uploaded when the step ends (or when an 8 MiB page fills).
+  The launcher adds nothing to this. Launcher output on GitHub is limited to status lines.
+- Step conditions are evaluated by the stock worker. `$[ ]` is a compile-time/server feature and is not evaluated in scripts.
+
 ## Known limits
 Steps are JSON from the server: `$(...)` macros are expanded by Azure DevOps at post time, so secret variables
 referenced in steps reach the Worker (and its Durable Object). The job token lives in the Worker for the job's duration.
