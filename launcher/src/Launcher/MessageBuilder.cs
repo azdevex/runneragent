@@ -101,21 +101,6 @@ public static class MessageBuilder
         };
     }
 
-    /// <summary>A first step that prints the runner details from a file (PowerShell@2 runs on both OSes; it only reads the file).</summary>
-    public static JsonObject InfoStep(TaskCatalog catalog, Guid id, string file)
-    {
-        var r = catalog.Resolve("PowerShell@2");
-        return new JsonObject
-        {
-            ["type"] = "task",
-            ["reference"] = new JsonObject { ["id"] = r.Id, ["name"] = r.Name, ["version"] = r.Version },
-            ["id"] = id.ToString(), ["name"] = "runnerinfo", ["displayName"] = "Runner", ["enabled"] = true, ["condition"] = "always()",
-            ["continueOnError"] = true, ["timeoutInMinutes"] = 2,
-            ["inputs"] = new JsonObject { ["targetType"] = "inline", ["pwsh"] = "true", ["script"] = "Get-Content -Raw -LiteralPath $env:RUNNERAGENT_INFO_FILE | Write-Host", ["showWarnings"] = "false" },
-            ["environment"] = new JsonObject { ["RUNNERAGENT_INFO_FILE"] = file },
-        };
-    }
-
     public const string CheckoutTaskId = "6d15af64-176c-496d-b583-fd2ae21d4df4";
 
     static JsonObject BuildCheckout(JsonNode s, JsonNode src, string repo, Func<Guid> newId, int n)

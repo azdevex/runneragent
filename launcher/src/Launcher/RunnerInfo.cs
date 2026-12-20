@@ -41,6 +41,10 @@ public static class RunnerInfo
         }) + "\n";
     }
 
+    /// <summary>The worker's .setup_info file: a list of {Group, Detail}; each is printed as a group in "Initialize job".</summary>
+    public static string SetupInfoJson(string info) =>
+        System.Text.Json.JsonSerializer.Serialize(new[] { new Dictionary<string, string> { ["Group"] = "Runner", ["Detail"] = info } });
+
     public static string Collect(HttpClient http, string workDir)
     {
         long mem = 0, disk = 0;

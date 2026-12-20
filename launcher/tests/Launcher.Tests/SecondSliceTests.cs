@@ -110,3 +110,16 @@ public class SecondSliceTests
         finally { Environment.SetEnvironmentVariable("RUNNERAGENT_METADATA_URL", null); l.Stop(); }
     }
 }
+
+public class SetupInfoTests
+{
+    [Xunit.Fact]
+    public void SetupInfoIsOneRunnerGroup()
+    {
+        var json = RunnerAgent.RunnerInfo.SetupInfoJson("runner name: r1\nregion: unknown\n");
+        var n = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsArray();
+        Xunit.Assert.Single(n);
+        Xunit.Assert.Equal("Runner", n[0]!["Group"]!.GetValue<string>());
+        Xunit.Assert.Contains("runner name: r1", n[0]!["Detail"]!.GetValue<string>());
+    }
+}
