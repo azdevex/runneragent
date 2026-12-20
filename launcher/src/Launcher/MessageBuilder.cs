@@ -55,8 +55,10 @@ public static class MessageBuilder
         var repoName = V("Build.Repository.Name");
         var repoUrl = V("Build.Repository.Uri");
         var repoRef = V("Build.SourceBranch");
+        const string endpointId = "00000000-0000-4000-8000-000000000001";
         var repo = new JsonObject
         {
+            ["endpoint"] = new JsonObject { ["id"] = endpointId, ["name"] = "SystemVssConnection" },
             ["alias"] = "self", ["id"] = repoId, ["type"] = "git", ["url"] = repoUrl, ["version"] = V("Build.SourceVersion"),
             ["properties"] = new JsonObject
             {
@@ -83,7 +85,7 @@ public static class MessageBuilder
             {
                 ["endpoints"] = new JsonArray(new JsonObject
                 {
-                    ["data"] = new JsonObject(), ["name"] = "SystemVssConnection", ["url"] = col,
+                    ["id"] = endpointId, ["type"] = "Generic", ["data"] = new JsonObject(), ["name"] = "SystemVssConnection", ["url"] = col,
                     ["authorization"] = new JsonObject { ["parameters"] = new JsonObject { ["AccessToken"] = token }, ["scheme"] = "OAuth" },
                 }),
                 ["repositories"] = new JsonArray(repo),
