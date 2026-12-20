@@ -44,7 +44,7 @@ try
         var msw = System.Diagnostics.Stopwatch.StartNew();
         info = RunnerInfo.Collect(http, cacheDir);
         Console.WriteLine($"launcher: runner details collected in {msw.ElapsedMilliseconds} ms");
-        var top = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "runneragent runner details:\n" + info);
+        var top = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "runneragent runner details:\n" + info.TrimEnd() + "\n");
         Console.WriteLine("launcher: job log " + (top ? "accepted" : "did not accept") + " the runner details");
     }
     catch { }
@@ -76,7 +76,7 @@ try
     try
     {
         // The job node's own log belongs to the stock worker and is complete now: append the runner details to it too.
-        var again = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "\nrunneragent runner details:\n" + info, 5000, true);
+        var again = await TopLog.AppendAsync(http, col, job["projectId"]!.GetValue<string>(), job["hubName"]!.GetValue<string>(), job["planId"]!.GetValue<string>(), job["timelineId"]!.GetValue<string>(), job["jobId"]!.GetValue<string>(), token, "\nrunneragent runner details:\n" + info.TrimEnd() + "\n", 5000, true);
         Console.WriteLine("launcher: job node log " + (again ? "accepted" : "did not accept") + " the runner details");
     }
     catch { }
