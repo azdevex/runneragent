@@ -33,8 +33,10 @@ jobs:
   displayName: ${{ coalesce(parameters.displayName, parameters.name) }}
   dependsOn: ${{ parameters.dependsOn }}
   pool: server
-  ${{ if gt(length(parameters.jobVariables), 0) }}:
-    variables: ${{ parameters.jobVariables }}
+  variables:
+    runneragent.template: '2'
+    ${{ each v in parameters.jobVariables }}:
+      ${{ v.key }}: ${{ v.value }}
   timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
   steps:
   - task: InvokeRESTAPI@1

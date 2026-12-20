@@ -97,13 +97,12 @@ public static class MessageBuilder
 
     public const string CheckoutTaskId = "6d15af64-176c-496d-b583-fd2ae21d4df4";
 
-    static JsonObject BuildCheckout(JsonNode s, Func<Guid> newId, int n)
+    static JsonObject BuildCheckout(JsonNode s, JsonNode src, string repo, Func<Guid> newId, int n)
     {
-        var repo = s["checkout"]!.ToString();
         if (repo != "self") throw new NotSupportedException("checkout of '" + repo + "' needs a repository resource, which is not supported in this slice (only 'self')");
         var inputs = new JsonObject { ["repository"] = "self" };
         foreach (var k in new[] { "clean", "fetchDepth", "fetchTags", "lfs", "submodules", "persistCredentials", "path", "fetchFilter" })
-            if (s[k] is not null) inputs[k] = s[k]!.ToString().ToLowerInvariant() is var l && (l == "true" || l == "false") ? l : s[k]!.ToString();
+            if (src[k] is not null) inputs[k] = src[k]!.ToString().ToLowerInvariant() is var l && (l == "true" || l == "false") ? l : src[k]!.ToString();
         return new JsonObject
         {
             ["type"] = "task",
@@ -122,8 +121,11 @@ public static class MessageBuilder
 
     static JsonObject BuildStep(JsonNode s, TaskCatalog catalog, Func<Guid> newId, int n)
     {
-        if (s["checkout"] is not null) return BuildCheckout(s, newId, n);
+        if (s["checkout"] is not null) return BuildCheckout(s, s, s["checkout"]!.ToString(), newId, n);
         var task = s["task"]?.GetValue<string>();
+        // Azure DevOps compiles "- checkout: self" in a template to the task 6d15af64-...@1 with the checkout options as inputs.
+        if (task is not null && task.StartsWith(CheckoutTaskId, StringComparison.OrdinalIgnoreCase))
+            return BuildCheckout(s, s["inputs"] ?? new JsonObject(), s["inputs"]?["repository"]?.ToString() ?? "self", newId, n);
         if (task is null)
         {
             var kind = (s as JsonObject)?.Select(p => p.Key).FirstOrDefault() ?? "?";
