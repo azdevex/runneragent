@@ -3,6 +3,7 @@ import { verifyOidc } from "./oidc.ts";
 import { decideClaim, decideRunner, expectedRunName, timeoutReason } from "./handout.ts";
 import { failJob, jobRecord, type Creds } from "./ado.ts";
 import { registerAgent } from "./agent.ts";
+import { runAnchor } from "./runanchor.ts";
 export { AgentDO, AnchorDO } from "./listener.ts";
 
 interface Env {
@@ -69,30 +70,11 @@ export default {
       if (req.method === "GET" && parts[1] === "agents" && parts[2]) return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/status");
       if (req.method === "POST" && parts[1] === "agents" && parts[2] && parts[3] === "start") return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/start");
       if (req.method === "POST" && parts[1] === "agents" && parts[2]) return env.AGENTS.get(env.AGENTS.idFromName(parts[2])).fetch("https://do/stop");
+      if (req.method === "GET" && parts[1] === "anchors" && parts[2] && parts[3] === "describe") return env.ANCHORS.get(env.ANCHORS.idFromName("anchor:" + parts[2])).fetch("https://do/describe");
       if (req.method === "GET" && parts[1] === "anchors" && parts[2]) return env.ANCHORS.get(env.ANCHORS.idFromName("anchor:" + parts[2])).fetch("https://do/meta");
       if (req.method === "POST" && parts[1] === "anchors" && parts[2]) {
-        // run a stored message on a runner: take it, build the hand-off, create the job as POST /jobs does
-        const r = await env.ANCHORS.get(env.ANCHORS.idFromName("anchor:" + parts[2])).fetch("https://do/take", { method: "POST", body: "{}" });
-        if (r.status !== 200) return json({ error: "no stored message" }, 404);
-        const message: any = await r.json();
         const b: any = await req.json().catch(() => ({}));
-        const ep = (message.resources?.endpoints || []).find((e: any) => e.name === "SystemVssConnection");
-        let jobId = message.jobId, identity: any = undefined;
-        if (b.sibling) {
-          // run under the sibling job X (identifier = this job's name without the _anchor suffix): read its record with the anchor's token
-          const col = String(ep?.url || "").replace(/\/$/, "");
-          const tl = await fetch(col + "/" + message.plan.scopeIdentifier + "/_apis/distributedtask/hubs/" + String(message.plan.planType || "Build").toLowerCase() + "/plans/" + message.plan.planId + "/timelines/" + message.timeline.id + "?includeRecords=true&api-version=7.1", { headers: { Authorization: "Bearer " + ep?.authorization?.parameters?.AccessToken } });
-          if (!tl.ok) return json({ error: "timeline " + tl.status }, 502);
-          const want = String(message.jobName).replace(/_anchor$/, "");
-          const rec = ((await tl.json()) as any).records.find((x: any) => x.type === "Job" && x.identifier === want);
-          if (!rec) return json({ error: "no sibling record " + want }, 404);
-          jobId = rec.id; identity = { jobId: rec.id, jobName: rec.identifier, jobDisplayName: rec.name };
-        }
-        const job = { identity, projectId: message.plan.scopeIdentifier, planId: message.plan.planId, jobId, timelineId: message.timeline.id, taskInstanceId: jobId,
-          hubName: String(message.plan.planType || "Build").toLowerCase(), planUrl: String(ep?.url || "").replace(/\/$/, "") + "/", token: ep?.authorization?.parameters?.AccessToken, runner: b.runner || "ubuntu", message };
-        const id = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => x.toString(16).padStart(2, "0")).join("");
-        const c = await env.JOBS.get(env.JOBS.idFromName(id)).fetch("https://do/create", { method: "POST", body: JSON.stringify({ id, job }) });
-        return c.status === 200 ? json({ id }, 202) : json({ error: "create failed" }, 502);
+        return runAnchor(env, parts[2], b.runner || "ubuntu");
       }
       return json({ error: "not found" }, 404);
     }

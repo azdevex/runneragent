@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { runAnchor } from "./runanchor.ts";
 import { accessToken, createSession, decryptBody, deleteMessage, deleteSession, finishRequest, nextMessage, seal, unseal, type AgentIdentity, type Session } from "./agent.ts";
 
 export interface ListenerEnv { AGENTS: DurableObjectNamespace; ANCHORS: DurableObjectNamespace; STORE_KEY: string; AGENT_ORG: string; AGENT_POOL_ID: string; AUTO_RUN?: string; SELF_URL: string; ADMIN_KEY: string }
@@ -22,7 +23,7 @@ export class AgentDO extends DurableObject<ListenerEnv> {
       await this.closeSession();
       return json({ ok: true });
     }
-    if (path === "/status") return json({ running: await st.get("running"), session: !!(await st.get("session")), polls: (await st.get("polls")) || 0, messages: (await st.get("messages")) || 0, lastError: (await st.get("lastError")) || null, errors: (await st.get("errors")) || [] });
+    if (path === "/status") return json({ running: await st.get("running"), session: !!(await st.get("session")), polls: (await st.get("polls")) || 0, messages: (await st.get("messages")) || 0, lastError: (await st.get("lastError")) || null, errors: (await st.get("errors")) || [], lastRun: (await st.get("lastRun")) || null });
     return json({ error: "not found" }, 404);
   }
 
@@ -68,8 +69,15 @@ export class AgentDO extends DurableObject<ListenerEnv> {
           await a.fetch("https://do/put", { method: "POST", body: JSON.stringify({ sealed: await seal(this.env.STORE_KEY, body), meta: { jobId: j.jobId, planId: j.plan?.planId, requestId, jobName: j.jobName, at: Date.now() } }) });
           await finishRequest(org, pool, requestId, token, "succeeded");
           if (this.env.AUTO_RUN === "1") {
-            const k = this.env.ADMIN_KEY;
-            await fetch(this.env.SELF_URL + "/admin/anchors/" + String(j.jobId), { method: "POST", headers: { Authorization: "Basic " + btoa(":" + k) }, body: JSON.stringify({ runner: "ubuntu", sibling: /_anchor$/.test(String(j.jobName)) }) });
+            try {
+              let rr: Response | null = null;
+              for (let n = 0; n < 15; n++) {
+                rr = await runAnchor(this.env, String(j.jobId), "ubuntu", true);
+                if (rr.status !== 404) break;
+                await new Promise((r) => setTimeout(r, 2000));
+              }
+              await st.put("lastRun", rr!.status + " " + (await rr!.text()).slice(0, 80));
+            } catch (e: any) { await st.put("lastRun", "threw " + String(e?.message).slice(0, 80)); }
           }
           await st.put("messages", (((await st.get("messages")) as number) || 0) + 1);
         }
@@ -101,6 +109,27 @@ export class AnchorDO extends DurableObject<ListenerEnv> {
       return json({ ok: true });
     }
     if (path === "/meta") { const meta = await st.get("meta"); return meta ? json({ meta }) : json({ error: "none" }, 404); }
+    if (path === "/describe") {
+      // structure only: names, ids, flags. Never a value, token or secret.
+      const sealed = (await st.get("sealed")) as string | undefined;
+      if (!sealed) return json({ error: "none" }, 404);
+      const m = JSON.parse(await unseal(this.env.STORE_KEY, sealed));
+      const jwtClaims = (t: string) => { try { const c = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return { aud: c.aud, scp: c.scp, sub: typeof c.sub === "string" ? c.sub.slice(0, 8) + "…" : undefined, appid: c.appid ? String(c.appid).slice(0, 8) + "…" : undefined, nameid: c.nameid ? String(c.nameid).slice(0, 8) + "…" : undefined, orchid: c.orchid, ver: c.ver, exp_in_s: c.exp - Math.floor(Date.now() / 1000) }; } catch { return "not a jwt"; } };
+      return json({
+        topKeys: Object.keys(m), messageType: m.messageType, jobName: m.jobName, jobDisplayName: m.jobDisplayName, jobId: m.jobId, requestId: m.requestId,
+        plan: { planType: m.plan?.planType, version: m.plan?.version, hasToken: !!m.plan },
+        tasks: (m.steps || []).map((s: any) => ({ type: s.type, name: s.name, displayName: s.displayName, ref: s.reference ? { id: s.reference.id, name: s.reference.name, version: s.reference.version, kind: s.reference.type } : undefined, inputKeys: Object.keys(s.inputs || {}), condition: s.condition, env: Object.keys(s.environment || {}) })),
+        variables: Object.entries(m.variables || {}).map(([k, v]: any) => k + (v.isSecret ? " [secret]" : "")).sort(),
+        endpoints: (m.resources?.endpoints || []).map((e: any) => ({ name: e.name, type: e.type, url: e.url ? new URL(e.url).origin : undefined, authScheme: e.authorization?.scheme, paramKeys: Object.keys(e.authorization?.parameters || {}), tokenClaims: e.authorization?.parameters?.AccessToken ? jwtClaims(e.authorization.parameters.AccessToken) : undefined })),
+        repositories: (m.resources?.repositories || []).map((r: any) => ({ alias: r.alias, type: r.type, id: r.id })),
+        secureFiles: (m.resources?.secureFiles || []).length, pipelines: Object.keys(m.resources || {}),
+        contextData: Object.keys(m.contextData || {}), workspace: Object.keys(m.workspace || {}), mask: (m.mask || []).length,
+      });
+    }
+    if (path === "/peek") {
+      const sealed = (await st.get("sealed")) as string | undefined;
+      return sealed ? new Response(await unseal(this.env.STORE_KEY, sealed), { headers: { "content-type": "application/json" } }) : json({ error: "none" }, 404);
+    }
     if (path === "/take") {
       const sealed = (await st.get("sealed")) as string | undefined;
       if (!sealed) return json({ error: "none" }, 404);
