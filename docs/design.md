@@ -61,3 +61,18 @@ The runner details are appended to the log of the job node itself (after the wor
 A server job gets only the checkout alias in its steps: the `$(resources.repositories.<alias>.*)` macros are not expanded in a server job's request body and compile-time `resources` is not visible in the template. The launcher therefore reads the run with the job token (GET `_apis/pipelines/{definition}/runs/{build}`), whose `resources.repositories` lists each alias with repository id, full name (project/name), ref and version. For each non-self checkout alias it adds a repository entry to the job message (same endpoint as self, url built from the collection, project and name, ref and version as reported) and keeps the alias in the Checkout task's `repository` input. The worker does the git work with the same job token, so no per-repository code or keys exist. The server job must declare `uses: repositories:`; that is what scopes the token to the other repository.
 
 Azure DevOps decides the rest: the one-time permit of the repository resource per pipeline, the job token scope (the server job's `uses: repositories:`), the project's job authorization scope for other projects, and Git permissions for pushing. The launcher and worker add no checks of their own.
+
+## Status: parked
+Work on the anchor designs is paused. The code and the deployed coordinator stay in place; the listener loop is stopped.
+
+What works:
+- Server-job path, end to end (this document): a server job hands its steps to a runner, the stock worker runs them, the server job completes.
+- Anchor plus server-job pair: an agent job on a dedicated pool carries the real job message; a coordinator-side listener takes and releases it at once; the paired server job's runner runs the stored message.
+- Two-agent pair: the anchor message runs on a runner under the identity of a second agent job left pending on an offline placeholder pool. The anchor's own job token was enough to write that job's timeline, logs and the worker's job-completed event, and downstream jobs waited for it.
+- Coordinator listener: synthetic agents registered once, session, long poll, message decryption, delete and finish of the request at once, message kept encrypted until claimed.
+
+Open questions:
+- Outputs through a duplicate agent job (the job-completed event has no outputs; step-record output variables were not seen by a dependent job) and secret outputs.
+- Failure, cancel and rerun on the two-agent pair.
+- Whether a long-pending job hits a timeout, and how many parallel slots it holds.
+
