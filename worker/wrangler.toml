@@ -11,7 +11,7 @@ NO_RUNNER_SECONDS = "240"
 HEARTBEAT_TIMEOUT_SECONDS = "90"
 AGENT_ORG = "https://dev.azure.com/ref12"
 AGENT_POOL_ID = "22"
-AUTO_RUN = "0"
+AUTO_RUN = "1"
 SELF_URL = "https://runneragent.ref12cf.workers.dev"
 
 [[durable_objects.bindings]]
